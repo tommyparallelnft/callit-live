@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
+<meta name="theme-color" content="#0B0D10">
+<title>Call It</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700;800&family=Archivo+Black&display=swap">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+
+<!-- ---------------- landing ---------------- -->
+<section class="screen on" id="landing">
+  <div>
+    <div class="brand">CALL <span>IT</span></div>
+    <div class="tagline">Bet on the next card before it flips.</div>
+  </div>
+
+  <div class="card">
+    <label class="f">Room code
+      <input id="inRoom" value="MAIN" maxlength="8" autocapitalize="characters" autocomplete="off" spellcheck="false">
+    </label>
+    <label class="f">Your name &mdash; everyone sees this on the board
+      <input id="inName" placeholder="e.g. tommy" maxlength="18" autocomplete="off">
+    </label>
+    <button class="btn primary" id="goSpec">Join as spectator</button>
+    <button class="btn ghost" id="goCreator">I'm the creator</button>
+    <div class="err" id="landErr"></div>
+  </div>
+
+  <div class="tiny">Everyone opens the same room code. One creator, everyone else bets.</div>
+</section>
+
+<!-- ---------------- creator ---------------- -->
+<section class="screen" id="creator">
+  <div class="stage">
+    <video id="camLocal" autoplay muted playsinline></video>
+    <div class="veil"></div>
+    <div class="top">
+      <span class="pill live" id="cLive"><i></i><span id="cViewers">0</span></span>
+      <span class="pill" id="cRoom">MAIN</span>
+      <span class="pill you">Creator</span>
+    </div>
+
+    <div class="bottom">
+      <div class="linkbox">
+        <code id="shareUrl"></code>
+        <button id="copyUrl">COPY</button>
+      </div>
+
+      <div class="roundbar">
+        <span class="rn" id="cPhase">Ready</span>
+        <span class="pot" id="cPot"></span>
+        <span class="clock" id="cClock"></span>
+      </div>
+
+      <div id="cLobby">
+        <div class="players" id="cPlayers"></div>
+        <label class="f inline">Cards this game
+          <input id="inRounds" type="number" min="1" max="50" value="5" inputmode="numeric">
+        </label>
+        <button class="btn primary" id="cStart">Start game</button>
+        <div class="hint">Everyone stakes $1 a card. Correct calls split the pot.</div>
+      </div>
+
+      <div id="cPlay" style="display:none">
+        <div class="factions" id="cFactions"></div>
+        <div class="hint" id="cHint">Open betting, then flip your card and tap what came out.</div>
+        <div class="row2">
+          <button class="btn primary" id="cOpen">Open betting</button>
+          <button class="btn ghost" id="cLock">Lock now</button>
+        </div>
+        <button class="btn ghost" id="cEnd">End game now</button>
+      </div>
+
+      <div id="cFinal" style="display:none"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ---------------- spectator ---------------- -->
+<section class="screen" id="spectator">
+  <div class="stage">
+    <video id="camRemote" autoplay playsinline></video>
+    <div class="nofeed" id="sNoFeed">Waiting for the creator's camera&hellip;</div>
+    <div class="veil"></div>
+    <div class="top">
+      <span class="pill live"><i></i><span id="sViewers">0</span></span>
+      <span class="pill" id="sRoom">MAIN</span>
+      <span class="pill you" id="sName">you</span>
+    </div>
+
+    <div class="bottom">
+      <div class="roundbar">
+        <span class="rn" id="sPhase">Waiting</span>
+        <span class="pot" id="sPot"></span>
+        <span class="clock" id="sClock"></span>
+      </div>
+
+      <div id="sResult"></div>
+      <div id="sFinal"></div>
+      <div class="factions" id="sFactions"></div>
+
+      <div class="score" id="sScore">
+        <div><b id="sNet">$0</b><span>Net</span></div>
+        <div><b id="sWins">0</b><span>Wins</span></div>
+        <div><b id="sRank">-</b><span>Rank</span></div>
+      </div>
+
+      <div class="board" id="sBoard"></div>
+      <div class="hint" id="sHint">Waiting for the creator to start the game.</div>
+    </div>
+  </div>
+</section>
+
+<script src="/app.js"></script>
+</body>
+</html>
