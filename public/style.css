@@ -302,3 +302,15 @@ label.f.inline input{width:74px;text-align:center;padding:8px;font-size:17px;
 .final .rows .rk{width:15px;color:var(--faint);font-weight:800;}
 .final .rows .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;}
 .final .rows .w{font-size:10px;color:var(--faint);width:48px;text-align:right;}
+
+/* ---------- multi-pick ---------- */
+.multibar{display:flex;align-items:center;gap:8px;border-radius:10px;background:var(--accent-dim);
+  border:1px solid var(--accent-line);padding:7px 11px;font-size:11.5px;color:var(--accent);}
+.multibar span{flex:1;}
+.multibar b{font-family:'Archivo Black',sans-serif;font-size:14px;font-variant-numeric:tabular-nums;}
+.factions.wide{grid-template-columns:repeat(5,1fr);gap:5px;}
+.factions.wide .fbtn{padding:11px 4px;text-align:center;}
+.factions.wide .fbtn .row{flex-direction:column;gap:3px;}
+.factions.wide .fbtn .nm{font-size:14px;}
+.factions.wide .fbtn .ct{font-size:9px;}
+.factions.wide .fbtn .dot{width:7px;height:7px;}

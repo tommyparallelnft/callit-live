@@ -4,7 +4,7 @@
 var $ = function (id) { return document.getElementById(id); };
 var ws = null, myId = null, myRole = null;
 var PRESETS = [], AI_ON = false;
-var st = null, myBet = null, tickTimer = null, chosenPreset = null;
+var st = null, myBet = null, myPicks = [], tickTimer = null, chosenPreset = null;
 
 var ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }] };
 var peers = {}, viewerPC = null, localStream = null;
@@ -153,6 +153,7 @@ $('cMake').addEventListener('click', function () {
 });
 $('cChange').addEventListener('click', function () { creatorView = 'setup'; paint(); });
 $('cStart').addEventListener('click', function () { send({ t: 'start_game', rounds: Number($('inRounds').value) || 5 }); });
+$('cMulti').addEventListener('change', function () { send({ t: 'set_multi', on: this.checked }); });
 $('cOpen').addEventListener('click', function () { send({ t: 'open' }); });
 $('cLock').addEventListener('click', function () { send({ t: 'lock' }); });
 $('cEnd').addEventListener('click', function () { send({ t: 'end_game' }); });
@@ -175,7 +176,7 @@ function onState(m) {
   var prevRound = st ? st.round : 0;
   if (typeof m.ai === 'boolean' && m.ai !== AI_ON) { AI_ON = m.ai; applyAiState(); }
   st = m;
-  if (m.round !== prevRound || m.phase === 'lobby') myBet = null;
+  if (m.round !== prevRound || m.phase === 'lobby') { myBet = null; myPicks = []; }
   if (m.spec && creatorView === 'setup' && m.phase !== 'setup') creatorView = 'lobby';
   if (!m.spec) creatorView = 'setup';
   paint();
@@ -243,6 +244,13 @@ function paintCreator(m, spec, label) {
     /* deliberately enabled with an empty room - you need to be able to rehearse alone */
     $('cStart').disabled = false;
     $('cStart').textContent = m.board.length ? 'Start game' : 'Start solo (debug)';
+    var mp = $('cMulti');
+    if (mp) {
+      mp.checked = !!spec.multiPick;
+      mp.parentNode.lastChild.textContent = spec.multiPick
+        ? ' Viewers can back several — $1 each'
+        : ' Viewers pick one';
+    }
   }
 
   if (play) {
@@ -340,7 +348,10 @@ function paintSpectator(m, spec, label) {
     $('sNet').className = me.net > 0 ? 'up' : (me.net < 0 ? 'down' : '');
     $('sWins').textContent = me.wins;
     $('sRank').textContent = rank;
-    if (me.bet != null) myBet = me.bet;
+    if (me.bet != null) {
+      if (Array.isArray(me.bet)) myPicks = me.bet.slice();
+      else myBet = me.bet;
+    }
   }
 
   var over = m.phase === 'gameover';
@@ -353,10 +364,21 @@ function paintSpectator(m, spec, label) {
   renderBetArea(m, spec, over);
 
   $('sHint').innerHTML = !spec ? 'Waiting for the creator to set up a challenge.'
-    : m.phase === 'open' ? (myBet != null ? 'Locked in for $1.' : 'Pick before the clock runs out. $1 a go.')
+    : m.phase === 'open' ? betHint(m, spec)
     : (m.phase === 'locked' || m.phase === 'calling') ? 'Bets are in. Watch it play out.'
     : m.phase === 'revealed' ? (m.game.roundsDone >= m.game.totalRounds ? 'Tallying up…' : 'Next round coming up.')
     : over ? 'Game over.' : 'Waiting for the creator to start the game.';
+}
+
+function betHint(m, spec) {
+  if (isGuess()) return myBet != null ? 'Locked in for $1.' : 'Type a number. $1 a go.';
+  var n = spec.multiPick ? myPicks.length : (myBet != null ? 1 : 0);
+  if (!n) return spec.multiPick
+    ? 'Back as many as you like, <b>$1 each</b>. Winners split the pot.'
+    : 'Pick before the clock runs out. <b>$1</b> a go.';
+  return spec.multiPick
+    ? ('<b>' + n + '</b> ' + (n === 1 ? 'pick' : 'picks') + ' · ' + money(n * (m.stake || 1)) + ' at risk.')
+    : 'Locked in for $1.';
 }
 
 function renderBetArea(m, spec, over) {
@@ -412,21 +434,44 @@ function renderBetArea(m, spec, over) {
   }
 
   var list = entrants();
-  host.innerHTML = '<div class="factions">' + list.map(function (e, i) {
-    var last = list.length % 2 === 1 && i === list.length - 1;
-    var count = (m.tally && m.tally[e.id]) || 0;
-    var pct = m.betCount ? Math.round((count / m.betCount) * 100) : 0;
-    var cls = 'fbtn' + (last ? ' f5' : '') + (myBet === e.id ? ' mine' : '');
-    if (m.phase === 'revealed') cls += (m.result === e.id ? ' won' : ' dim');
-    return '<button class="' + cls + '" data-o="' + e.id + '"' + (open ? '' : ' disabled') + '>' +
-      '<span class="bar" style="width:' + pct + '%;background:' + col(e.color) + '"></span>' +
-      '<span class="row"><span class="dot" style="background:' + col(e.color) + '"></span>' +
-      '<span class="nm">' + esc(labelOf(e)) + '</span>' +
-      '<span class="ct">' + (m.betCount ? pct + '%' : '') + '</span></span></button>';
-  }).join('') + '</div>';
+  var multi = !!spec.multiPick;
+  var chosen = multi ? myPicks : (myBet == null ? [] : [myBet]);
+  var totalStakes = m.stakedTotal ? Math.round(m.stakedTotal / (m.stake || 1)) : 0;
+  var grid = list.length > 6 ? ' wide' : '';
+
+  host.innerHTML =
+    (multi && open
+      ? '<div class="multibar"><span>Tap as many as you like &middot; $1 each</span>' +
+        '<b id="myStake">' + money(chosen.length * (m.stake || 1)) + '</b></div>'
+      : '') +
+    '<div class="factions' + grid + '">' + list.map(function (e, i) {
+      var last = !grid && list.length % 2 === 1 && i === list.length - 1;
+      var count = (m.tally && m.tally[e.id]) || 0;
+      var pct = totalStakes ? Math.round((count / totalStakes) * 100) : 0;
+      var cls = 'fbtn' + (last ? ' f5' : '') + (chosen.indexOf(e.id) > -1 ? ' mine' : '');
+      if (m.phase === 'revealed') cls += (m.result === e.id ? ' won' : ' dim');
+      return '<button class="' + cls + '" data-o="' + e.id + '"' + (open ? '' : ' disabled') + '>' +
+        '<span class="bar" style="width:' + pct + '%;background:' + col(e.color) + '"></span>' +
+        '<span class="row"><span class="dot" style="background:' + col(e.color) + '"></span>' +
+        '<span class="nm">' + esc(labelOf(e)) + '</span>' +
+        '<span class="ct">' + (totalStakes ? pct + '%' : '') + '</span></span></button>';
+    }).join('') + '</div>';
+
   if (open) {
     Array.prototype.forEach.call(host.querySelectorAll('.fbtn'), function (b) {
-      b.addEventListener('click', function () { myBet = b.dataset.o; send({ t: 'bet', option: myBet }); paint(); });
+      b.addEventListener('click', function () {
+        var id = b.dataset.o;
+        if (multi) {
+          var at = myPicks.indexOf(id);
+          if (at > -1) myPicks.splice(at, 1);
+          else if (myPicks.length < (spec.maxPicks || list.length)) myPicks.push(id);
+          send({ t: 'bet', options: myPicks });
+        } else {
+          myBet = id;
+          send({ t: 'bet', option: myBet });
+        }
+        paint();
+      });
     });
   }
 }
@@ -467,13 +512,15 @@ function onResult(m) {
     box.innerHTML = '<div class="result neutral"><b>' + esc(headline) + '</b><span>' +
       (m.winners ? split : 'nobody called it — ' + money(m.rollover) + ' rides') + '</span></div>';
   } else if (mine.won) {
-    var gain = mine.delta > 0 ? ('you called it ' + signed(mine.delta))
-             : 'you called it · stake back';
+    var gain = mine.delta > 0
+      ? ('you called it ' + signed(mine.delta) + (mine.staked > 1 ? ' on ' + money(mine.staked) : ''))
+      : 'you called it · stake back';
     box.innerHTML = '<div class="result win"><b>' + esc(headline) + '</b><span>' +
       gain + ' · ' + split + '</span></div>';
   } else {
     box.innerHTML = '<div class="result lose"><b>' + esc(headline) + '</b><span>' +
-      (m.winners ? '-$1 · ' + split : 'nobody called it — ' + money(m.rollover) + ' rides') + '</span></div>';
+      (m.winners ? money(-mine.staked) + ' · ' + split : 'nobody called it — ' + money(m.rollover) + ' rides') +
+      '</span></div>';
   }
   if (navigator.vibrate) { try { navigator.vibrate(mine && mine.won ? [40, 60, 40] : 30); } catch (e) {} }
 }

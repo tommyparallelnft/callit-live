@@ -60,6 +60,14 @@ const getRoom = code => {
 };
 
 const round2 = n => Math.round((Number(n) || 0) * 100) / 100;
+
+/* how many dollars are on the table: one per pick, not one per person */
+const picksOf = v => (v == null ? [] : (Array.isArray(v) ? v : [v]));
+function stakedTotal(room) {
+  let n = 0;
+  room.round.bets.forEach(v => { n += isGuess(room.spec) ? 1 : picksOf(v).length; });
+  return n * STAKE;
+}
 const newPlayer = (ws, name) => ({ ws, name, streak: 0, best: 0, wins: 0, staked: 0, returned: 0, net: 0 });
 
 function send(ws, msg) {
@@ -83,10 +91,14 @@ function publicState(room) {
   const list = entrants(spec);
   const tally = {};
   list.forEach(e => { tally[e.id] = 0; });
-  if (!isGuess(spec)) room.round.bets.forEach(v => { if (tally[v] != null) tally[v]++; });
+  if (!isGuess(spec)) {
+    room.round.bets.forEach(v => {
+      (Array.isArray(v) ? v : [v]).forEach(o => { if (tally[o] != null) tally[o]++; });
+    });
+  }
 
   const livePot = (room.round.phase === 'open' || room.round.phase === 'locked' || room.round.phase === 'calling')
-    ? room.round.bets.size * STAKE + room.game.rollover
+    ? stakedTotal(room) + room.game.rollover
     : room.round.pot;
 
   return {
@@ -101,7 +113,8 @@ function publicState(room) {
       attempts: spec.attempts, performer: spec.performer, successRule: spec.successRule,
       successTarget: spec.successTarget, hitLabel: spec.hitLabel, missLabel: spec.missLabel,
       unit: spec.unit, unitLabel: spec.unitLabel, minValue: spec.minValue, maxValue: spec.maxValue,
-      step: spec.step, decimals: spec.decimals, guessRule: spec.guessRule, lockSeconds: spec.lockSeconds
+      step: spec.step, decimals: spec.decimals, guessRule: spec.guessRule, lockSeconds: spec.lockSeconds,
+      multiPick: spec.multiPick, maxPicks: spec.maxPicks
     } : null,
     game: {
       active: room.game.active, totalRounds: room.game.totalRounds,
@@ -116,10 +129,13 @@ function publicState(room) {
     pot: round2(livePot),
     tally,
     guesses: isGuess(spec) ? [...room.round.bets.values()] : [],
+    stakedTotal: round2(stakedTotal(room)),
     board: [...room.spectators.entries()]
       .map(([id, s]) => ({
         id, name: s.name, net: round2(s.net), wins: s.wins, streak: s.streak,
-        bet: room.round.bets.has(id) ? room.round.bets.get(id) : null
+        bet: room.round.bets.has(id) ? room.round.bets.get(id) : null,
+        atRisk: round2(isGuess(spec) ? (room.round.bets.has(id) ? STAKE : 0)
+                                     : picksOf(room.round.bets.get(id)).length * STAKE)
       }))
       .sort((a, b) => b.net - a.net || b.wins - a.wins)
       .slice(0, 30),
@@ -268,9 +284,13 @@ function settle(room, result) {
   clearTimeout(room.round.timer);
 
   const bettors = [...room.round.bets.entries()];
-  const pot = round2(bettors.length * STAKE + room.game.rollover);
+  const pot = round2(stakedTotal(room) + room.game.rollover);
 
-  let winners = [];
+  /* winners are counted per winning DOLLAR, so backing three outcomes costs
+     three and pays on the one that lands. Spread wide, win often, win small. */
+  let winners = [];          // spectator ids with at least one winning stake
+  let winningStakes = 0;     // dollars sitting on the correct outcome
+
   if (isGuess(spec)) {
     const actual = Number(result);
     let pool = bettors.filter(([, v]) => Number(v) <= actual);
@@ -280,24 +300,31 @@ function settle(room, result) {
         ? Math.abs(Number(v) - actual) : actual - Number(v);
       const best = Math.min(...pool.map(([, v]) => score(v)));
       winners = pool.filter(([, v]) => score(v) === best).map(([id]) => id);
+      winningStakes = winners.length;
     }
   } else {
-    winners = bettors.filter(([, v]) => v === result).map(([id]) => id);
+    bettors.forEach(([id, v]) => {
+      if (picksOf(v).indexOf(result) > -1) { winners.push(id); winningStakes += 1; }
+    });
   }
 
-  bettors.forEach(([id]) => {
+  /* everyone pays for every pick they made */
+  bettors.forEach(([id, v]) => {
     const s = room.spectators.get(id);
-    if (s) { s.staked = round2(s.staked + STAKE); s.net = round2(s.returned - s.staked); }
+    if (!s) return;
+    const cost = (isGuess(spec) ? 1 : picksOf(v).length) * STAKE;
+    s.staked = round2(s.staked + cost);
+    s.net = round2(s.returned - s.staked);
   });
 
   const payouts = {};
-  if (winners.length) {
-    const each = Math.floor((pot / winners.length) * 100) / 100;
+  if (winningStakes > 0) {
+    const each = Math.floor((pot / winningStakes) * 100) / 100;
     let handed = 0;
     winners.forEach((id, i) => {
       const amt = i === winners.length - 1 ? round2(pot - handed) : each;
       handed = round2(handed + amt);
-      payouts[id] = amt;
+      payouts[id] = round2((payouts[id] || 0) + amt);
       const s = room.spectators.get(id);
       if (s) {
         s.returned = round2(s.returned + amt);
@@ -320,16 +347,18 @@ function settle(room, result) {
   const outcomes = [];
   room.spectators.forEach((s, id) => {
     const bet = room.round.bets.has(id) ? room.round.bets.get(id) : null;
+    const cost = (isGuess(spec) ? (bet != null ? 1 : 0) : picksOf(bet).length) * STAKE;
     outcomes.push({
       id, bet, won: winners.includes(id),
+      staked: round2(cost),
       payout: round2(payouts[id] || 0),
-      delta: round2((payouts[id] || 0) - (bet != null ? STAKE : 0)),
+      delta: round2((payouts[id] || 0) - cost),
       net: round2(s.net)
     });
   });
 
   broadcast(room, {
-    t: 'result', result, pot: round2(pot), winners: winners.length,
+    t: 'result', result, pot: round2(pot), winners: winners.length, winningStakes,
     rollover: round2(room.game.rollover), attempts: room.round.attempts, outcomes
   });
 
@@ -392,6 +421,13 @@ wss.on('connection', (ws) => {
     if (role === 'creator') {
       if (m.t === 'set_challenge') return void setChallenge(room, m);
       if (m.t === 'start_game')   return startGame(room, m.rounds);
+      if (m.t === 'set_multi') {
+        if (!room.spec) return;
+        const pool = entrants(room.spec).length || 1;
+        room.spec.multiPick = !!m.on;
+        room.spec.maxPicks = m.on ? pool : 1;
+        return pushState(room);
+      }
       if (m.t === 'open')         return openRound(room, m.lockSeconds);
       if (m.t === 'lock')         return lockNow(room);
       if (m.t === 'attempt')      return callAttempt(room, m.hit);
@@ -416,8 +452,15 @@ wss.on('connection', (ws) => {
         if (!isFinite(v)) return;
         room.round.bets.set(myId, Math.max(room.spec.minValue, Math.min(room.spec.maxValue, v)));
       } else {
-        if (!entrants(room.spec).some(e => e.id === m.option)) return;
-        room.round.bets.set(myId, m.option);
+        const list = entrants(room.spec);
+        const asked = Array.isArray(m.options) ? m.options : [m.option];
+        const picks = [];
+        asked.forEach(o => {
+          if (list.some(e => e.id === o) && picks.indexOf(o) < 0) picks.push(o);
+        });
+        if (!picks.length) { room.round.bets.delete(myId); pushState(room); return; }
+        const cap = room.spec.multiPick ? room.spec.maxPicks : 1;
+        room.round.bets.set(myId, picks.slice(0, cap));
       }
       pushState(room);
       return;
