@@ -137,7 +137,12 @@ async function setChallenge(room, msg) {
     const text = String(msg.text || '').trim().slice(0, 600);
     if (!text) return;
     if (msg.useAI && llm.available()) {
-      try {
+      /* a known format never needs a model call, even when AI is on */
+      const quick = rulesParse(text);
+      if (quick && quick.origin === 'known') {
+        spec = quick;
+        note = 'Known format — matched instantly, no model needed';
+      } else try {
         const raw = await llm.parseWithClaude(text);
         spec = normalizeSpec(raw, text, 'claude');
         note = 'Read by ' + llm.MODEL;
@@ -147,7 +152,9 @@ async function setChallenge(room, msg) {
       }
     } else {
       spec = rulesParse(text);
-      note = msg.useAI ? 'No API key set — used the rules engine' : 'Read by the rules engine';
+      note = spec && spec.origin === 'known'
+        ? 'Known format — matched instantly, no model needed'
+        : (msg.useAI ? 'No API key set — used the rules engine' : 'Read by the rules engine');
     }
   }
   if (!spec) return;

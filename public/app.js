@@ -226,8 +226,10 @@ function paintCreator(m, spec, label) {
     var who = entrants().map(function (e) {
       return '<span style="color:' + col(e.color) + '">' + esc(labelOf(e)) + '</span>';
     }).join(' · ');
+    var src = { known: 'known format', preset: 'preset', claude: 'read by AI', rules: 'rules engine' }[spec.origin] || spec.origin;
     $('cSpecCard').innerHTML = '<b>' + esc(spec.title) + '</b><s>' + esc(spec.subtitle) + '</s>' +
-      '<em>' + (isGuess() ? ('viewers type a number in ' + esc(spec.unitLabel)) : who) + '</em>';
+      '<em>' + (isGuess() ? ('viewers type a number in ' + esc(spec.unitLabel)) : who) +
+      ' &nbsp;·&nbsp; ' + esc(src) + '</em>';
     $('cPlayers').innerHTML = m.board.length
       ? m.board.map(function (r) { return '<span>' + esc(r.name) + '</span>'; }).join('')
       : '<span class="none">nobody has joined yet</span>';
