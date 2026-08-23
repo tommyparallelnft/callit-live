@@ -173,7 +173,7 @@ async function setChallenge(room, msg) {
 /* ------------------------------------------------------------------ */
 
 function startGame(room, rounds) {
-  if (!room.spec) return;
+  if (!room.spec) return;   /* an empty room is allowed on purpose - it is how you rehearse */
   clearTimeout(room.round.timer);
   room.game.active = true;
   room.game.totalRounds = Math.max(1, Math.min(50, Number(rounds) || 5));
@@ -402,6 +402,17 @@ wss.on('connection', (ws) => {
         room.round.bets.set(myId, m.option);
       }
       pushState(room);
+      return;
+    }
+
+    if (m.t === 'chat') {
+      const text = String(m.text || '').trim().slice(0, 140);
+      if (!text) return;
+      const now = Date.now();
+      if (ws._lastChat && now - ws._lastChat < 400) return;   /* light flood guard */
+      ws._lastChat = now;
+      const who = role === 'creator' ? 'host' : (room.spectators.get(myId) || {}).name || 'viewer';
+      broadcast(room, { t: 'chat', id: myId, name: who, role, text });
       return;
     }
 

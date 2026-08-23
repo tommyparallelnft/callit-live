@@ -37,12 +37,28 @@
     <video id="camLocal" autoplay muted playsinline></video>
     <div class="veil"></div>
     <div class="top">
-      <span class="pill live" id="cLive"><i></i><span id="cViewers">0</span></span>
-      <span class="pill" id="cRoom">MAIN</span>
-      <span class="pill you">Creator</span>
+      <div class="av">TK</div>
+      <div class="idblock">
+        <div class="idname" id="cRoomName">your room</div>
+        <div class="idmeta"><span>&#9733; 4.9</span><span>&middot;</span><span id="cRoom">MAIN</span>
+          <span class="follow">HOST</span></div>
+      </div>
+      <span class="pill live" id="cLive"><span class="bars"><i></i><i></i><i></i></span><span id="cViewers">0</span></span>
+    </div>
+
+    <div class="railR">
+      <div><span class="ico">&#9679;&#9679;&#9679;</span>More</div>
+      <div><span class="ico">&#9633;</span>Clip</div>
+      <div><span class="ico">&#8593;</span>Share</div>
     </div>
 
     <div class="bottom">
+      <div class="chatwrap" id="cChat"></div>
+      <div class="saybar">
+        <input class="sayin" id="cSay" placeholder="Say something&hellip;" maxlength="140" autocomplete="off">
+        <button class="emo" id="cEmo">&#128064;</button>
+      </div>
+
       <div class="linkbox">
         <code id="shareUrl"></code><button id="copyUrl">COPY</button>
       </div>
@@ -98,12 +114,25 @@
     <div class="nofeed" id="sNoFeed">Waiting for the creator's camera&hellip;</div>
     <div class="veil"></div>
     <div class="top">
-      <span class="pill live"><i></i><span id="sViewers">0</span></span>
-      <span class="pill" id="sRoom">MAIN</span>
+      <div class="av" id="sAv">TK</div>
+      <div class="idblock">
+        <div class="idname" id="sHostName">the host</div>
+        <div class="idmeta"><span>&#9733; 4.9</span><span>&middot;</span><span id="sRoom">MAIN</span>
+          <span class="follow">FOLLOW</span></div>
+      </div>
+      <span class="pill live"><span class="bars"><i></i><i></i><i></i></span><span id="sViewers">0</span></span>
       <span class="pill you" id="sName">you</span>
     </div>
 
+    <div class="railR">
+      <div><span class="ico">&#9679;&#9679;&#9679;</span>More</div>
+      <div><span class="ico">&#9633;</span>Clip</div>
+      <div><span class="ico">&#8593;</span>Share</div>
+      <div><span class="ico">&#9734;</span>Streaks</div>
+    </div>
+
     <div class="bottom">
+      <div class="chatwrap" id="sChat"></div>
       <div class="roundbar">
         <span class="rn" id="sPhase">Waiting</span>
         <span class="pot" id="sPot"></span>
@@ -123,6 +152,11 @@
 
       <div class="board" id="sBoard"></div>
       <div class="hint" id="sHint">Waiting for the creator to set up a challenge.</div>
+
+      <div class="saybar">
+        <input class="sayin" id="sSay" placeholder="Say something&hellip;" maxlength="140" autocomplete="off">
+        <button class="emo" id="sEmo">&#128064;</button>
+      </div>
     </div>
   </div>
 </section>

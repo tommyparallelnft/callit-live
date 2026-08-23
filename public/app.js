@@ -74,6 +74,7 @@ function join(role) {
       else { $('sFinal').innerHTML = ''; $('sResult').innerHTML = ''; }
       return;
     }
+    if (m.t === 'chat')        return onChat(m);
     if (m.t === 'peer_join')    return onPeerJoin(m.id);
     if (m.t === 'peer_left')    return onPeerLeft(m.id);
     if (m.t === 'signal')       return onSignal(m);
@@ -95,6 +96,7 @@ function onJoined(m) {
     PRESETS = m.presets || [];
     show('creator');
     $('cRoom').textContent = m.room;
+    $('cRoomName').textContent = ($('inName').value || 'your room').trim();
     $('shareUrl').textContent = location.origin + '/?room=' + m.room;
     renderPresets();
     if (!AI_ON) {
@@ -107,6 +109,7 @@ function onJoined(m) {
     show('spectator');
     $('sRoom').textContent = m.room;
     $('sName').textContent = ($('inName').value || 'you').trim();
+    $('sAv').textContent = ($('inName').value || 'y').trim().charAt(0).toUpperCase();
   }
   clearInterval(tickTimer);
   tickTimer = setInterval(paintClock, 100);
@@ -196,8 +199,12 @@ function paint() {
   paintClock();
 }
 
+var LAYOUT_ICON = { multi_choice: '🃏', binary: '🪙', head_to_head: '⚔️',
+  multi_contender: '💪', race: '🏁', attempt_run: '🎯', measure: '📏' };
+
 function specLineHtml(spec) {
-  return '<b>' + esc(spec.title) + '</b><s>' + esc(spec.subtitle) + '</s>';
+  return '<span class="thumb">' + (LAYOUT_ICON[spec.layout] || '🎲') + '</span>' +
+    '<span class="tx"><b>' + esc(spec.title) + '</b><s>' + esc(spec.subtitle) + '</s></span>';
 }
 
 function paintCreator(m, spec, label) {
@@ -224,8 +231,9 @@ function paintCreator(m, spec, label) {
     $('cPlayers').innerHTML = m.board.length
       ? m.board.map(function (r) { return '<span>' + esc(r.name) + '</span>'; }).join('')
       : '<span class="none">nobody has joined yet</span>';
-    $('cStart').disabled = m.board.length === 0;
-    $('cStart').textContent = m.board.length ? 'Start game' : 'Waiting for players…';
+    /* deliberately enabled with an empty room - you need to be able to rehearse alone */
+    $('cStart').disabled = false;
+    $('cStart').textContent = m.board.length ? 'Start game' : 'Start solo (debug)';
   }
 
   if (play) {
@@ -450,8 +458,10 @@ function onResult(m) {
     box.innerHTML = '<div class="result neutral"><b>' + esc(headline) + '</b><span>' +
       (m.winners ? split : 'nobody called it — ' + money(m.rollover) + ' rides') + '</span></div>';
   } else if (mine.won) {
-    box.innerHTML = '<div class="result win"><b>' + esc(headline) + '</b><span>you called it ' +
-      signed(mine.delta) + ' · ' + split + '</span></div>';
+    var gain = mine.delta > 0 ? ('you called it ' + signed(mine.delta))
+             : 'you called it · stake back';
+    box.innerHTML = '<div class="result win"><b>' + esc(headline) + '</b><span>' +
+      gain + ' · ' + split + '</span></div>';
   } else {
     box.innerHTML = '<div class="result lose"><b>' + esc(headline) + '</b><span>' +
       (m.winners ? '-$1 · ' + split : 'nobody called it — ' + money(m.rollover) + ' rides') + '</span></div>';
@@ -485,6 +495,50 @@ function onGameOver(m) {
     $('sResult').innerHTML = '';
   }
 }
+
+/* ---------------------------------------------------------------- */
+/* chat - floats over the stream, oldest fades out the top           */
+/* ---------------------------------------------------------------- */
+
+var CHAT_HUES = ['#DEF141', '#4AC8FF', '#FF7A2F', '#B47CFF', '#5CE08A', '#FF4A5E'];
+function hueFor(name) {
+  var h = 0;
+  for (var i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
+  return CHAT_HUES[h % CHAT_HUES.length];
+}
+
+function onChat(m) {
+  var box = $(myRole === 'creator' ? 'cChat' : 'sChat');
+  if (!box) return;
+  var host = m.role === 'creator';
+  var d = document.createElement('div');
+  d.className = 'msg' + (host ? ' host' : '');
+  d.innerHTML =
+    '<span class="mav" style="background:' + (host ? '#DEF141' : hueFor(m.name)) + '">' +
+      esc(m.name.charAt(0).toUpperCase()) + '</span>' +
+    '<span class="mtx">' +
+      (host ? '<span class="modtag">HOST</span>' : '') +
+      '<span class="mu">' + esc(m.name) + '</span>' +
+      '<span class="mb">' + esc(m.text) + '</span></span>';
+  box.appendChild(d);
+  while (box.children.length > 7) box.removeChild(box.firstChild);
+}
+
+function wireSay(inputId, btnId) {
+  var el = $(inputId);
+  if (!el) return;
+  function fire() {
+    var t = el.value.trim();
+    if (!t) return;
+    send({ t: 'chat', text: t });
+    el.value = '';
+  }
+  el.addEventListener('keydown', function (e) { if (e.key === 'Enter') fire(); });
+  var b = $(btnId);
+  if (b) b.addEventListener('click', function () { send({ t: 'chat', text: '👀' }); });
+}
+wireSay('cSay', 'cEmo');
+wireSay('sSay', 'sEmo');
 
 /* ---------------------------------------------------------------- */
 /* webrtc                                                            */
