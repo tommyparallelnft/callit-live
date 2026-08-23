@@ -15,7 +15,14 @@ const STAKE = 1;                    /* every bet costs $1 */
 const app = express();
 app.use(express.json({ limit: '32kb' }));
 app.use(express.static(path.join(__dirname, 'public'), { maxAge: 0 }));
-app.get('/healthz', (_req, res) => res.json({ ok: true, rooms: rooms.size, ai: llm.available() }));
+app.get('/healthz', (_req, res) => res.json({
+  ok: true,
+  rooms: rooms.size,
+  ai: llm.available(),            /* is a key present */
+  model: llm.MODEL,
+  node: process.version,
+  fetch: typeof fetch === 'function'   /* Node 18+ - without this every AI call fails */
+}));
 
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server });
@@ -86,6 +93,7 @@ function publicState(room) {
     t: 'state',
     room: room.code,
     creatorOnline: !!room.creator,
+    ai: llm.available(),
     stake: STAKE,
     spec: spec ? {
       title: spec.title, subtitle: spec.subtitle, layout: spec.layout, scoring: spec.scoring,
@@ -136,7 +144,8 @@ async function setChallenge(room, msg) {
   } else {
     const text = String(msg.text || '').trim().slice(0, 600);
     if (!text) return;
-    if (msg.useAI && llm.available()) {
+    const wantAI = msg.useAI !== false;      /* default on - only an explicit false opts out */
+    if (wantAI && llm.available()) {
       /* a known format never needs a model call, even when AI is on */
       const quick = rulesParse(text);
       if (quick && quick.origin === 'known') {
@@ -154,7 +163,9 @@ async function setChallenge(room, msg) {
       spec = rulesParse(text);
       note = spec && spec.origin === 'known'
         ? 'Known format — matched instantly, no model needed'
-        : (msg.useAI ? 'No API key set — used the rules engine' : 'Read by the rules engine');
+        : (wantAI && !llm.available()
+            ? 'No ANTHROPIC_API_KEY on this server — used the rules engine'
+            : 'Read by the rules engine');
     }
   }
   if (!spec) return;
@@ -462,5 +473,7 @@ setInterval(() => {
 }, 30000);
 
 server.listen(PORT, () => {
-  console.log('Call It live on :' + PORT + (llm.available() ? ' (AI on)' : ' (rules engine only)'));
+  console.log('Call It live on :' + PORT);
+  console.log('  node    ' + process.version + (typeof fetch === 'function' ? '' : '  !! no global fetch - AI calls will fail'));
+  console.log('  ai      ' + (llm.available() ? 'on, model ' + llm.MODEL : 'OFF - set ANTHROPIC_API_KEY'));
 });

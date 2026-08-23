@@ -99,11 +99,7 @@ function onJoined(m) {
     $('cRoomName').textContent = ($('inName').value || 'your room').trim();
     $('shareUrl').textContent = location.origin + '/?room=' + m.room;
     renderPresets();
-    if (!AI_ON) {
-      $('cUseAI').checked = false;
-      $('cUseAI').disabled = true;
-      $('cUseAI').parentNode.lastChild.textContent = ' AI off — set ANTHROPIC_API_KEY to enable';
-    }
+    applyAiState();
     startCamera();
   } else {
     show('spectator');
@@ -137,6 +133,16 @@ function renderPresets() {
   });
 }
 
+function applyAiState() {
+  var box = $('cUseAI');
+  if (!box) return;
+  box.disabled = !AI_ON;
+  box.checked = AI_ON;                     /* on by default the moment a key exists */
+  box.parentNode.lastChild.textContent = AI_ON
+    ? ' Let AI work out the rules'
+    : ' AI off — no ANTHROPIC_API_KEY on the server';
+}
+
 $('cMake').addEventListener('click', function () {
   var text = $('cDesc').value.trim();
   if (!text) { $('cSetupNote').textContent = 'Describe the challenge, or tap a format above.'; return; }
@@ -167,6 +173,7 @@ var PHASE = { setup: 'No challenge', lobby: 'Ready', open: 'Betting open',
 
 function onState(m) {
   var prevRound = st ? st.round : 0;
+  if (typeof m.ai === 'boolean' && m.ai !== AI_ON) { AI_ON = m.ai; applyAiState(); }
   st = m;
   if (m.round !== prevRound || m.phase === 'lobby') myBet = null;
   if (m.spec && creatorView === 'setup' && m.phase !== 'setup') creatorView = 'lobby';
