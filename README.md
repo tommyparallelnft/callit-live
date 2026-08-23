@@ -1,8 +1,42 @@
-# Call It — live card-flip proof of concept
+# Call It — live challenge proof of concept
 
-One creator flips Parallel cards on camera. Everyone else bets on which faction
-comes out before each flip. Real devices, real WebSocket rounds, sub-second
+A creator sets up a challenge on their phone — tap a preset, or describe one in
+plain language and let the app work out the rules — then everyone watching bets
+$1 a round on the outcome. Real devices, server-authoritative rounds, sub-second
 WebRTC video.
+
+## Challenge formats
+
+Six presets ship in `lib/presets.js`:
+
+| Preset | Layout | Viewers do |
+|---|---|---|
+| Card flip | multi-choice | pick one of the five Parallel factions |
+| Coin flip | binary | heads or tails |
+| Make or miss | binary | one attempt, does it go in |
+| Rep showdown | multi-contender | pick who wins |
+| Streak run | attempt run | YES/NO on N tries in a row |
+| Guess the number | measured | type a number, closest without going over |
+
+Anything else the creator types goes through the spec engine in `lib/spec.js`,
+which returns the same shape. Both screens render from that one spec, so a new
+format needs no new UI.
+
+**Layout is derived, never trusted.** `normalizeSpec` works out the layout from
+what the data actually contains rather than reading a `layout` field. A model
+that returns three contenders alongside `layout: "head_to_head"` still renders
+correctly, which is what keeps the UI consistent across arbitrary descriptions.
+
+## AI setup
+
+Set `ANTHROPIC_API_KEY` in the Railway variables and the creator gets a "Let AI
+work out the rules" toggle. Optionally set `ANTHROPIC_MODEL` (defaults to
+`claude-sonnet-5`).
+
+The call runs **on the server**, so the key never reaches a browser. Claude is
+forced into a single tool call against a JSON schema, so it cannot return prose
+or a malformed spec. If the key is missing or the call fails, the rules engine
+takes over and the creator is told which one read their description.
 
 ## Run it locally
 

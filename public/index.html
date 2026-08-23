@@ -12,13 +12,11 @@
 </head>
 <body>
 
-<!-- ---------------- landing ---------------- -->
 <section class="screen on" id="landing">
   <div>
     <div class="brand">CALL <span>IT</span></div>
-    <div class="tagline">Bet on the next card before it flips.</div>
+    <div class="tagline">Any moment, a side to pick, before it happens.</div>
   </div>
-
   <div class="card">
     <label class="f">Room code
       <input id="inRoom" value="MAIN" maxlength="8" autocapitalize="characters" autocomplete="off" spellcheck="false">
@@ -30,7 +28,6 @@
     <button class="btn ghost" id="goCreator">I'm the creator</button>
     <div class="err" id="landErr"></div>
   </div>
-
   <div class="tiny">Everyone opens the same room code. One creator, everyone else bets.</div>
 </section>
 
@@ -47,8 +44,7 @@
 
     <div class="bottom">
       <div class="linkbox">
-        <code id="shareUrl"></code>
-        <button id="copyUrl">COPY</button>
+        <code id="shareUrl"></code><button id="copyUrl">COPY</button>
       </div>
 
       <div class="roundbar">
@@ -57,18 +53,32 @@
         <span class="clock" id="cClock"></span>
       </div>
 
-      <div id="cLobby">
+      <div id="cSetup">
+        <div class="sechead">Pick a format</div>
+        <div class="presets" id="cPresets"></div>
+        <div class="sechead">Or describe your own</div>
+        <textarea id="cDesc" rows="2" placeholder="Push-up challenge. Joe, Terry and Milo. Most reps in 45 seconds."></textarea>
+        <label class="chk"><input type="checkbox" id="cUseAI" checked> Let AI work out the rules</label>
+        <button class="btn primary" id="cMake">Set it up</button>
+        <div class="hint" id="cSetupNote">Everyone stakes $1 a round. Correct calls split the pot.</div>
+      </div>
+
+      <div id="cLobby" style="display:none">
+        <div class="speccard" id="cSpecCard"></div>
         <div class="players" id="cPlayers"></div>
-        <label class="f inline">Cards this game
+        <label class="f inline">Rounds this game
           <input id="inRounds" type="number" min="1" max="50" value="5" inputmode="numeric">
         </label>
-        <button class="btn primary" id="cStart">Start game</button>
-        <div class="hint">Everyone stakes $1 a card. Correct calls split the pot.</div>
+        <div class="row2">
+          <button class="btn primary" id="cStart">Start game</button>
+          <button class="btn ghost" id="cChange">Change</button>
+        </div>
       </div>
 
       <div id="cPlay" style="display:none">
-        <div class="factions" id="cFactions"></div>
-        <div class="hint" id="cHint">Open betting, then flip your card and tap what came out.</div>
+        <div class="specline" id="cSpecLine"></div>
+        <div id="cControls"></div>
+        <div class="hint" id="cHint">Open betting, then call what happened.</div>
         <div class="row2">
           <button class="btn primary" id="cOpen">Open betting</button>
           <button class="btn ghost" id="cLock">Lock now</button>
@@ -100,9 +110,10 @@
         <span class="clock" id="sClock"></span>
       </div>
 
+      <div class="specline" id="sSpecLine"></div>
       <div id="sResult"></div>
       <div id="sFinal"></div>
-      <div class="factions" id="sFactions"></div>
+      <div id="sBet"></div>
 
       <div class="score" id="sScore">
         <div><b id="sNet">$0</b><span>Net</span></div>
@@ -111,7 +122,7 @@
       </div>
 
       <div class="board" id="sBoard"></div>
-      <div class="hint" id="sHint">Waiting for the creator to start the game.</div>
+      <div class="hint" id="sHint">Waiting for the creator to set up a challenge.</div>
     </div>
   </div>
 </section>
